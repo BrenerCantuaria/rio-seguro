@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>RioSeguro – Dashboard</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+.rs{background:#0b1520;color:#c8dff0;font-family:Arial,sans-serif}
+.rs-header{background:#0d1a2a;border-bottom:1px solid #1a3550;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.rs-brand{display:flex;align-items:center;gap:10px}
+.rs-brand-icon{width:46px;height:46px;background:#0a3060;border:2px solid #1a5090;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px}
+.rs-brand h1{font-size:21px;font-weight:700;color:#40c0ff;letter-spacing:.5px}
+.rs-brand p{font-size:11px;color:#5a8aaa;margin-top:1px}
+.rs-ctrl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rs-sel{background:#102030;border:1px solid #1e3a52;color:#90b8d0;padding:5px 9px;border-radius:6px;font-size:11px;cursor:pointer;outline:none}
+#conn-pill{font-size:10px;padding:3px 10px;border-radius:20px;font-weight:600;letter-spacing:.3px;background:#0a2a14;color:#30d870;border:1px solid #1a5a2a;transition:all .3s}
+#conn-pill.offline{background:#2a0a0a;color:#f05050;border-color:#5a1010}
+.rs-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:12px 16px;background:#0a1828}
+.kpi{background:#0e1e30;border:1px solid #1a3248;border-radius:10px;padding:11px 14px;position:relative;overflow:hidden;transition:border-color .4s}
+.kpi.updated{border-color:#40c0ff}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.kpi.k1::before{background:#40c0ff}.kpi.k2::before{background:#30d870}.kpi.k3::before{background:#f0b030}.kpi.k4::before{background:#f05050}
+.kpi-lbl{font-size:10px;color:#4a7a96;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}
+.kpi-num{font-size:30px;font-weight:700;line-height:1;margin-bottom:3px;transition:color .4s}
+.kpi-sub{font-size:10px;color:#4a7a96}
+.rs-body{display:grid;grid-template-columns:1fr 300px;gap:12px;padding:0 16px 12px}
+.map-card{background:#0e1e30;border:1px solid #1a3248;border-radius:12px;overflow:hidden}
+.card-hdr{padding:10px 14px;border-bottom:1px solid #162840;display:flex;align-items:center;justify-content:space-between}
+.card-hdr h2{font-size:13px;font-weight:600;color:#a0c8e0}
+.card-hdr p{font-size:10px;color:#4a7a96;margin-top:1px}
+.rs-pill{background:#102840;border:1px solid #1a4060;border-radius:20px;padding:2px 8px;font-size:10px;color:#40c0ff}
+.rs-pill.warn{background:#2a1a00;border-color:#6a4000;color:#f0b030}
+.rs-pill.danger{background:#2a0a0a;border-color:#6a1010;color:#f05050}
+#leafmap{height:400px;width:100%}
+.side-col{display:flex;flex-direction:column;gap:12px}
+.side-card{background:#0e1e30;border:1px solid #1a3248;border-radius:12px;padding:12px 14px}
+.info-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #122030}
+.info-row:last-child{border-bottom:none}
+.info-lbl{font-size:10px;color:#4a7a96}
+.info-val{font-size:12px;color:#90c8e0;font-weight:600}
+.accent{font-size:15px;color:#40c0ff;font-weight:700}
+.prog-wrap{margin-top:8px}
+.prog-lbl{display:flex;justify-content:space-between;font-size:10px;color:#4a7a96;margin-bottom:3px}
+.prog-bg{background:#122030;border-radius:4px;height:5px;overflow:hidden}
+.prog-fill{height:5px;border-radius:4px;background:#40c0ff;transition:width .3s}
+.badge{padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;display:inline-block}
+.bs{background:#0a2a14;color:#30d870;border:1px solid #1a5a2a}
+.bw{background:#2a1e00;color:#f0b030;border:1px solid #5a3e00}
+.bd{background:#2a0a0a;color:#f05050;border:1px solid #5a1010}
+.rs-charts{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 16px 12px}
+.rs-bottom{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 16px 14px}
+.chart-card{background:#0e1e30;border:1px solid #1a3248;border-radius:12px;padding:12px 14px}
+.leg-row{display:flex;gap:12px;margin-bottom:6px;flex-wrap:wrap}
+.leg-item{display:flex;align-items:center;gap:4px;font-size:10px;color:#5a8aaa}
+.leg-sq{width:8px;height:8px;border-radius:2px}
+.tbl{width:100%;border-collapse:collapse;font-size:11px}
+.tbl th{color:#4a7a96;padding:5px 6px;border-bottom:1px solid #1a3040;font-weight:500;font-size:10px;text-align:left}
+.tbl td{padding:6px 6px;border-bottom:1px solid #102030;color:#90b8cc}
+.rs-pop .leaflet-popup-content-wrapper{background:transparent;border:none;padding:0;border-radius:10px;box-shadow:none}
+.rs-pop .leaflet-popup-tip-container{display:none}
+.rs-tt{background:#fff!important;border:1px solid #dde!important;color:#334!important;font-size:11px!important;padding:6px 10px!important;border-radius:7px!important;box-shadow:0 2px 10px rgba(0,0,0,.15)!important}
+.rs-tt::before{display:none!important}
+.leaflet-control-attribution{font-size:9px;opacity:.5}
+#last-update{font-size:9px;color:#2a5a70;margin-top:6px;text-align:right}
+</style>
+</head>
+<body>
+<div class="rs">
+
+  <!-- HEADER -->
+  <div class="rs-header">
+    <div class="rs-brand">
+      <div class="rs-brand-icon">&#9972;</div>
+      <div><h1>RioSeguro</h1><p>Sistema inteligente de monitoramento climático para navegação segura</p></div>
+    </div>
+    <div class="rs-ctrl">
+      <select class="rs-sel"><option>Últimas 24h</option><option>Últimas 12h</option><option>Últimas 6h</option></select>
+      <select class="rs-sel"><option>RioSeguro 01</option><option>RioSeguro 02</option><option>RioSeguro 03</option></select>
+      <select class="rs-sel"><option>Manaus &rarr; Iranduba</option><option>Manaus &rarr; Parintins</option><option>Manaus &rarr; Itacoatiara</option></select>
+      <span id="conn-pill">&#9679; Firebase</span>
+    </div>
+  </div>
+
+  <!-- KPIs — alimentados pelo Firebase /Monitoramento -->
+  <div class="rs-kpis">
+    <div class="kpi k1">
+      <div class="kpi-lbl">Temperatura do sensor</div>
+      <div class="kpi-num" id="kpi-temp" style="color:#40c0ff">–</div>
+      <div class="kpi-sub">°C · /Monitoramento/Temperatura</div>
+    </div>
+    <div class="kpi k2">
+      <div class="kpi-lbl">Umidade relativa</div>
+      <div class="kpi-num" id="kpi-umid" style="color:#30d870">–</div>
+      <div class="kpi-sub">% · /Monitoramento/Umidade</div>
+    </div>
+    <div class="kpi k3">
+      <div class="kpi-lbl">Pressão atmosférica</div>
+      <div class="kpi-num" id="kpi-pres" style="color:#f0b030">–</div>
+      <div class="kpi-sub">hPa · /Monitoramento/Pressao</div>
+    </div>
+    <div class="kpi k4">
+      <div class="kpi-lbl">Altitude do sensor</div>
+      <div class="kpi-num" id="kpi-alt" style="color:#f05050">–</div>
+      <div class="kpi-sub">m · /Monitoramento/Altitude</div>
+    </div>
+  </div>
+
+  <!-- MAPA + PAINEL LATERAL -->
+  <div class="rs-body">
+    <div class="map-card">
+      <div class="card-hdr">
+        <div><h2>Posição da Embarcação e Rota Monitorada</h2><p>Passe o mouse nos trechos para detalhes climáticos</p></div>
+        <div style="display:flex;gap:6px">
+          <span class="rs-pill">RS-01 ativo</span>
+          <span class="rs-pill warn">3 alertas</span>
+          <span class="rs-pill danger">1 risco alto</span>
+        </div>
+      </div>
+      <div id="leafmap"></div>
+    </div>
+
+    <div class="side-col">
+      <div class="side-card">
+        <div style="border-bottom:1px solid #162840;padding-bottom:8px;margin-bottom:8px">
+          <div class="info-lbl">Sensor embarcado</div>
+          <div style="font-size:22px;font-weight:700;color:#40c0ff;line-height:1.1">RS-01</div>
+          <div style="font-size:10px;color:#4a7a96">Leituras em tempo real via Firebase</div>
+        </div>
+        <div class="info-row"><span class="info-lbl">Temperatura</span><span class="info-val accent" id="side-temp">–</span></div>
+        <div class="info-row"><span class="info-lbl">Umidade</span><span class="info-val accent" id="side-umid">–</span></div>
+        <div class="info-row"><span class="info-lbl">Pressão</span><span class="info-val" id="side-pres">–</span></div>
+        <div class="info-row"><span class="info-lbl">Altitude</span><span class="info-val" id="side-alt">–</span></div>
+        <div class="info-row"><span class="info-lbl">Condição calculada</span><span class="badge bs" id="side-status">–</span></div>
+        <div class="prog-wrap">
+          <div class="prog-lbl"><span>Progresso da rota</span><span id="prog-pct">0%</span></div>
+          <div class="prog-bg"><div class="prog-fill" id="prog-bar" style="width:0%"></div></div>
+        </div>
+        <div id="last-update">Aguardando Firebase...</div>
+      </div>
+      <div class="side-card" style="flex:1">
+        <div style="font-size:12px;font-weight:600;color:#a0c8e0;margin-bottom:2px">Resumo climático</div>
+        <div style="font-size:10px;color:#4a7a96;margin-bottom:8px">Valores normalizados do sensor (0–100)</div>
+        <div style="position:relative;height:200px"><canvas id="radarC"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GRÁFICOS DE HISTÓRICO -->
+  <div class="rs-charts">
+    <div class="chart-card">
+      <div style="font-size:12px;font-weight:600;color:#a0c8e0;margin-bottom:2px">Histórico de Temperatura e Umidade</div>
+      <div style="font-size:10px;color:#4a7a96;margin-bottom:6px">Últimas leituras do sensor /Monitoramento</div>
+      <div class="leg-row">
+        <span class="leg-item"><span class="leg-sq" style="background:#40c0ff"></span>Temperatura °C</span>
+        <span class="leg-item"><span class="leg-sq" style="background:#30d870"></span>Umidade %</span>
+      </div>
+      <div style="position:relative;height:150px"><canvas id="tempC"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div style="font-size:12px;font-weight:600;color:#a0c8e0;margin-bottom:2px">Histórico de Pressão e Altitude</div>
+      <div style="font-size:10px;color:#4a7a96;margin-bottom:6px">Últimas leituras do sensor /Monitoramento</div>
+      <div class="leg-row">
+        <span class="leg-item"><span class="leg-sq" style="background:#f0b030"></span>Pressão hPa ÷ 10</span>
+        <span class="leg-item"><span class="leg-sq" style="background:#f05050"></span>Altitude m</span>
+      </div>
+      <div style="position:relative;height:150px"><canvas id="windC"></canvas></div>
+    </div>
+  </div>
+
+  <!-- TABELA + ÍNDICE DE RISCO -->
+  <div class="rs-bottom">
+    <div class="chart-card">
+      <div style="font-size:12px;font-weight:600;color:#a0c8e0;margin-bottom:2px">Histórico de leituras do sensor</div>
+      <div style="font-size:10px;color:#4a7a96;margin-bottom:8px">Últimas atualizações recebidas do Firebase</div>
+      <table class="tbl">
+        <thead><tr><th>Hora</th><th>Temp °C</th><th>Umid %</th><th>Pressão hPa</th><th>Condição</th></tr></thead>
+        <tbody id="hist-tbody">
+          <tr><td colspan="5" style="color:#4a7a96;text-align:center;padding:12px">Aguardando Firebase...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="chart-card">
+      <div style="font-size:12px;font-weight:600;color:#a0c8e0;margin-bottom:2px">Índice de risco calculado</div>
+      <div style="font-size:10px;color:#4a7a96;margin-bottom:6px">Baseado em Temperatura + Umidade + Pressão</div>
+      <div class="leg-row"><span class="leg-item"><span class="leg-sq" style="background:#40c0ff"></span>Índice de risco (0–100)</span></div>
+      <div style="position:relative;height:170px"><canvas id="riskC"></canvas></div>
+    </div>
+  </div>
+
+</div><!-- .rs -->
+
+<!-- FIREBASE SDK + LÓGICA DE INTEGRAÇÃO -->
+<script type="module">
+
+// ─── 1. IMPORTS ────────────────────────────────────────────────────────────────
+// firebase-app:      registra o projeto Firebase no browser
+// firebase-database: acesso ao Realtime Database (WebSocket em tempo real)
+import { initializeApp }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, onValue }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+// ─── 2. CONFIGURAÇÃO ───────────────────────────────────────────────────────────
+const firebaseConfig = {
+  apiKey:            "AIzaSyCJ_LRctM932Sh_rJsaPYjkhYrcTtkEQp4",
+  authDomain:        "rioseguro-54b67.firebaseapp.com",
+  databaseURL:       "https://rioseguro-54b67-default-rtdb.firebaseio.com",
+  projectId:         "rioseguro-54b67",
+  storageBucket:     "rioseguro-54b67.firebasestorage.app",
+  messagingSenderId: "185275537032",
+  appId:             "1:185275537032:web:e9362a6188bef94097313d"
+};
+
+// initializeApp: conecta o SDK ao projeto e devolve o handle `app`
+const app = initializeApp(firebaseConfig);
+// getDatabase: retorna a instância do Realtime Database ligada ao `app`
+const db  = getDatabase(app);
+
+// ─── 3. BUFFER DE HISTÓRICO ────────────────────────────────────────────────────
+// Armazena até MAX_HIST leituras na memória para os gráficos e a tabela.
+// Usamos um array simples; quando atinge o limite removemos o elemento mais antigo
+// com history.shift() antes de adicionar o novo com history.push().
+const MAX_HIST = 20;
+const history  = []; // cada item: { ts, temp, umid, pres, alt, risk }
+
+// ─── 4. MAPA LEAFLET ───────────────────────────────────────────────────────────
+const map = L.map("leafmap", { center:[-3.135,-60.06], zoom:12 });
+L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{
+  maxZoom:19, attribution:"&copy; CartoDB &copy; OpenStreetMap"
+}).addTo(map);
+
+// Dados dos 6 trechos. O Trecho 01 (segs[0]) é o trecho onde está o sensor RS-01;
+// seus campos `temp`, `rain` (pressão), `int` e `cond` são sobrescritos dinamicamente.
+const segs=[
+  {c:[[-3.103,-60.015],[-3.108,-60.030],[-3.113,-60.045],[-3.118,-60.060]],
+   col:"#16c784",name:"Trecho 01 · RS-01",cond:"–",int:"–",wind:"–",rain:"–",temp:"–"},
+  {c:[[-3.118,-60.060],[-3.123,-60.078],[-3.128,-60.095],[-3.133,-60.110]],
+   col:"#f0b030",name:"Trecho 02",cond:"Vento forte",int:"Média",wind:"28 km/h",rain:"45%",temp:"27°C"},
+  {c:[[-3.133,-60.110],[-3.138,-60.128],[-3.143,-60.145],[-3.150,-60.162]],
+   col:"#f05050",name:"Trecho 03",cond:"Tempestade",int:"Alta",wind:"45 km/h",rain:"90%",temp:"25°C"},
+  {c:[[-3.150,-60.162],[-3.156,-60.180],[-3.162,-60.197],[-3.168,-60.212]],
+   col:"#16c784",name:"Trecho 04",cond:"Pressão estável",int:"Baixa",wind:"10 km/h",rain:"10%",temp:"29°C"},
+  {c:[[-3.168,-60.212],[-3.173,-60.228],[-3.178,-60.243],[-3.183,-60.258]],
+   col:"#f0b030",name:"Trecho 05",cond:"Neblina",int:"Média",wind:"18 km/h",rain:"35%",temp:"26°C"},
+  {c:[[-3.183,-60.258],[-3.188,-60.272],[-3.192,-60.285],[-3.197,-60.298]],
+   col:"#16c784",name:"Trecho 06",cond:"Céu limpo",int:"Baixa",wind:"8 km/h",rain:"5%",temp:"30°C"},
+];
+
+// rebuildPopup: reconstrói o HTML do popup de uma polyline com os dados de `s`.
+// Chamada na criação e novamente cada vez que o Firebase atualiza segs[0].
+function rebuildPopup(line, s) {
+  const pc = `<div style="background:#fff;border-radius:10px;padding:12px 14px;font-family:Arial,sans-serif;font-size:12px;min-width:180px;border-left:4px solid ${s.col};box-shadow:0 4px 16px rgba(0,0,0,.15)">
+    <div style="font-size:13px;font-weight:700;color:${s.col};margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #eee">${s.name}</div>
+    <div style="display:grid;grid-template-columns:auto 1fr;gap:3px 10px;color:#334">
+      <span style="color:#888;font-size:11px">Condição</span><span style="font-weight:600">${s.cond}</span>
+      <span style="color:#888;font-size:11px">Intensidade</span><span>${s.int}</span>
+      <span style="color:#888;font-size:11px">Temperatura</span><span>${s.temp}</span>
+      <span style="color:#888;font-size:11px">Pressão</span><span>${s.rain}</span>
+    </div>
+  </div>`;
+  line.bindPopup(pc, { className:"rs-pop", closeButton:false, maxWidth:230 });
+}
+
+// Cria as polylines e guarda referências em `polylines[]`
+const polylines = segs.map(s => {
+  const line = L.polyline(s.c, { color:s.col, weight:7, opacity:.88, lineCap:"round", lineJoin:"round" }).addTo(map);
+  line.on("mouseover", function(e){ this.setStyle({weight:11,opacity:1}); this.openPopup(e.latlng); });
+  line.on("mouseout",  function(){  this.setStyle({weight:7, opacity:.88}); this.closePopup(); });
+  rebuildPopup(line, s);
+  return line;
+});
+
+// Marcadores fixos de origem e destino
+const mkIcon = (col,sz=13) => L.divIcon({
+  html:`<div style="width:${sz}px;height:${sz}px;border-radius:50%;background:${col};border:3px solid #fff;box-shadow:0 2px 10px ${col}88"></div>`,
+  iconSize:[sz,sz], iconAnchor:[sz/2,sz/2], className:""
+});
+L.marker([-3.103,-60.015],{icon:mkIcon("#1a6aff",14)}).addTo(map)
+  .bindTooltip(`<b style="color:#1a6aff">Manaus</b><br><span style="color:#666;font-size:10px">Porto de origem</span>`,{direction:"top",className:"rs-tt"});
+L.marker([-3.197,-60.298],{icon:mkIcon("#ff6020",14)}).addTo(map)
+  .bindTooltip(`<b style="color:#ff6020">Iranduba</b><br><span style="color:#666;font-size:10px">Destino final</span>`,{direction:"top",className:"rs-tt"});
+
+// Ícone animado da embarcação
+const vIcon = L.divIcon({
+  html:`<div style="position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center">
+    <div style="position:absolute;width:44px;height:44px;border-radius:50%;border:2px solid #1a6aff;animation:vp1 2s infinite"></div>
+    <div style="position:absolute;width:28px;height:28px;border-radius:50%;border:2px solid #1a6aff;animation:vp2 2s infinite .4s"></div>
+    <div style="background:#1a6aff;border:3px solid #fff;border-radius:50%;width:18px;height:18px;z-index:2;display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;box-shadow:0 2px 12px rgba(26,106,255,.7)">&#9972;</div>
+  </div>
+  <style>
+    @keyframes vp1{0%,100%{opacity:.25;transform:scale(1)}50%{opacity:.05;transform:scale(1.4)}}
+    @keyframes vp2{0%,100%{opacity:.4;transform:scale(1)}50%{opacity:.1;transform:scale(1.3)}}
+  </style>`,
+  iconSize:[44,44], iconAnchor:[22,22], className:""
+});
+const wps=[
+  [-3.103,-60.015],[-3.108,-60.030],[-3.113,-60.045],[-3.118,-60.060],
+  [-3.123,-60.078],[-3.128,-60.095],[-3.133,-60.110],
+  [-3.138,-60.128],[-3.143,-60.145],[-3.150,-60.162],
+  [-3.156,-60.180],[-3.162,-60.197],[-3.168,-60.212],
+  [-3.173,-60.228],[-3.178,-60.243],[-3.183,-60.258],
+  [-3.188,-60.272],[-3.192,-60.285],[-3.197,-60.298]
+];
+const vm = L.marker(wps[0],{icon:vIcon,zIndexOffset:1000}).addTo(map);
+vm.bindTooltip(`<b style="color:#1a6aff">RS-01</b><br><span style="color:#666">Em rota</span>`,{direction:"top",className:"rs-tt"});
+
+// Animação de interpolação entre waypoints (puramente visual, independente do Firebase)
+let vi=0, vt=0;
+function animVessel() {
+  vt += 0.006;
+  if (vt >= 1) { vt = 0; vi = (vi+1) % (wps.length-1); }
+  const a=wps[vi], b=wps[vi+1];
+  vm.setLatLng([a[0]+(b[0]-a[0])*vt, a[1]+(b[1]-a[1])*vt]);
+  const p = Math.round(((vi+vt)/(wps.length-1))*100);
+  document.getElementById("prog-bar").style.width = p + "%";
+  document.getElementById("prog-pct").textContent  = p + "%";
+  requestAnimationFrame(animVessel);
+}
+animVessel();
+
+// ─── 5. GRÁFICOS CHART.JS ──────────────────────────────────────────────────────
+const cd = {
+  responsive:true, maintainAspectRatio:false,
+  animation: false,  // desativa animação nas atualizações incrementais
+  plugins:{legend:{display:false}},
+  scales:{
+    x:{ticks:{color:"#4a7a96",font:{size:9}}, grid:{color:"rgba(20,50,70,.4)"}, border:{color:"transparent"}},
+    y:{ticks:{color:"#4a7a96",font:{size:9}}, grid:{color:"rgba(20,50,70,.4)"}, border:{color:"transparent"}}
+  }
+};
+
+// Gráfico 1: Temperatura (azul) + Umidade (verde pontilhado)
+const tempChart = new Chart(document.getElementById("tempC"), {
+  type:"line",
+  data:{ labels:[], datasets:[
+    {data:[],borderColor:"#40c0ff",backgroundColor:"rgba(64,192,255,.06)",tension:.4,pointBackgroundColor:"#40c0ff",pointRadius:3},
+    {data:[],borderColor:"#30d870",backgroundColor:"rgba(48,216,112,.06)",tension:.4,pointBackgroundColor:"#30d870",pointRadius:3,borderDash:[4,3]}
+  ]},
+  options: cd
+});
+
+// Gráfico 2: Pressão ÷ 10 (laranja) + Altitude (vermelho)
+// Dividimos a pressão por 10 para manter a escala visual compatível com a altitude
+const windChart = new Chart(document.getElementById("windC"), {
+  type:"line",
+  data:{ labels:[], datasets:[
+    {data:[],borderColor:"#f0b030",backgroundColor:"rgba(240,176,48,.06)",tension:.4,pointBackgroundColor:"#f0b030",pointRadius:3},
+    {data:[],borderColor:"#f05050",backgroundColor:"rgba(240,80,80,.06)", tension:.4,pointBackgroundColor:"#f05050",pointRadius:3,borderDash:[4,3]}
+  ]},
+  options: cd
+});
+
+// Gráfico 3: Índice de risco calculado (área preenchida, pontos coloridos por nível)
+const riskChart = new Chart(document.getElementById("riskC"), {
+  type:"line",
+  data:{ labels:[], datasets:[{
+    data:[], borderColor:"#40c0ff", backgroundColor:"rgba(64,192,255,.1)",
+    tension:.4, fill:true, pointRadius:4, pointBackgroundColor:[]
+  }]},
+  options:{...cd, scales:{...cd.scales, y:{...cd.scales.y, min:0, max:100}}}
+});
+
+// Gráfico 4: Radar com os 4 eixos normalizados para 0–100
+const radarChart = new Chart(document.getElementById("radarC"), {
+  type:"radar",
+  data:{
+    labels:["Temperatura","Umidade","Pressão","Altitude"],
+    datasets:[{
+      data:[0,0,0,0],
+      backgroundColor:"rgba(64,192,255,.12)", borderColor:"#40c0ff",
+      pointBackgroundColor:"#40c0ff", pointRadius:4
+    }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{r:{
+      min:0, max:100,
+      ticks:{display:false},
+      grid:{color:"rgba(26,70,100,.5)"},
+      angleLines:{color:"rgba(26,70,100,.5)"},
+      pointLabels:{color:"#5a8aaa",font:{size:10}}
+    }}
+  }
+});
+
+// ─── 6. FUNÇÕES AUXILIARES ─────────────────────────────────────────────────────
+
+// calcRisk: calcula índice de risco 0–100 a partir dos 3 campos do sensor.
+// Cada variável contribui com uma parcela proporcional ao quanto excede um limiar.
+// Temperatura > 28C contribui ate 40pts; Umidade > 70% ate 30pts; Pressao < 1013 ate 30pts.
+function calcRisk(temp, umid, pres) {
+  const rT = Math.min(40, Math.max(0, (temp - 28) / 10 * 40));
+  const rU = Math.min(30, Math.max(0, (umid - 70) / 30 * 30));
+  const rP = Math.min(30, Math.max(0, (1013 - pres) / 20 * 30));
+  return Math.round(rT + rU + rP);
+}
+
+// riskLabel: converte o índice numérico em { label, cls } para o badge
+function riskLabel(score) {
+  if (score < 30) return { label:"Seguro",          cls:"bs" };
+  if (score < 60) return { label:"Atenção",         cls:"bw" };
+  return             { label:"Condição adversa", cls:"bd" };
+}
+
+// normalize: mapeia valor para 0–100 dado um range min/max (usado no radar)
+function normalize(v, min, max) {
+  return Math.min(100, Math.max(0, Math.round((v - min) / (max - min) * 100)));
+}
+
+// flashKpi: pisca a borda do card KPI por 1s para indicar atualização
+function flashKpi(id) {
+  const el = document.getElementById(id)?.closest(".kpi");
+  if (!el) return;
+  el.classList.add("updated");
+  setTimeout(() => el.classList.remove("updated"), 1000);
+}
+
+// ─── 7. FUNÇÃO CENTRAL DE ATUALIZAÇÃO DA UI ────────────────────────────────────
+// applyReading: recebe o objeto do Firebase e atualiza todos os componentes.
+// É chamada pelo listener onValue toda vez que /Monitoramento muda.
+function applyReading(data) {
+  const temp = parseFloat(data.Temperatura ?? 0);
+  const umid = parseFloat(data.Umidade     ?? 0);
+  const pres = parseFloat(data.Pressao     ?? 0);
+  const alt  = parseFloat(data.Altitude    ?? 0);
+
+  const risk = calcRisk(temp, umid, pres);
+  const { label, cls } = riskLabel(risk);
+  const now  = new Date().toLocaleTimeString("pt-BR", {hour:"2-digit",minute:"2-digit",second:"2-digit"});
+
+  // 7a — 4 KPIs
+  document.getElementById("kpi-temp").textContent = temp.toFixed(1);
+  document.getElementById("kpi-umid").textContent = umid.toFixed(1);
+  document.getElementById("kpi-pres").textContent = pres.toFixed(0);
+  document.getElementById("kpi-alt").textContent  = alt.toFixed(1);
+  ["kpi-temp","kpi-umid","kpi-pres","kpi-alt"].forEach(flashKpi);
+
+  // 7b — Painel lateral
+  document.getElementById("side-temp").textContent = temp.toFixed(2) + " °C";
+  document.getElementById("side-umid").textContent = umid.toFixed(1) + " %";
+  document.getElementById("side-pres").textContent = pres.toFixed(2) + " hPa";
+  document.getElementById("side-alt").textContent  = alt.toFixed(2)  + " m";
+  const sb = document.getElementById("side-status");
+  sb.textContent = label;
+  sb.className   = "badge " + cls;
+  document.getElementById("last-update").textContent = "Última atualização: " + now;
+
+  // 7c — Atualiza popup do Trecho 01 com dados reais do sensor
+  segs[0].temp = temp.toFixed(1) + "°C";
+  segs[0].rain = pres.toFixed(0) + " hPa";
+  segs[0].int  = label;
+  segs[0].cond = "Sensor RS-01 · " + now;
+  segs[0].col  = cls === "bs" ? "#16c784" : cls === "bw" ? "#f0b030" : "#f05050";
+  polylines[0].setStyle({ color: segs[0].col });
+  rebuildPopup(polylines[0], segs[0]);
+
+  // 7d — Adiciona ao buffer de histórico
+  history.push({ ts:now, temp, umid, pres, alt, risk });
+  if (history.length > MAX_HIST) history.shift();
+
+  const labels = history.map(h => h.ts);
+
+  // 7e — Gráfico Temperatura + Umidade
+  tempChart.data.labels           = labels;
+  tempChart.data.datasets[0].data = history.map(h => h.temp);
+  tempChart.data.datasets[1].data = history.map(h => h.umid);
+  tempChart.update();
+
+  // 7f — Gráfico Pressão ÷ 10 + Altitude
+  windChart.data.labels           = labels;
+  windChart.data.datasets[0].data = history.map(h => +(h.pres / 10).toFixed(1));
+  windChart.data.datasets[1].data = history.map(h => h.alt);
+  windChart.update();
+
+  // 7g — Gráfico de risco (pontos coloridos por nível)
+  riskChart.data.labels                             = labels;
+  riskChart.data.datasets[0].data                  = history.map(h => h.risk);
+  riskChart.data.datasets[0].pointBackgroundColor  = history.map(h =>
+    h.risk < 30 ? "#16c784" : h.risk < 60 ? "#f0b030" : "#f05050"
+  );
+  riskChart.update();
+
+  // 7h — Radar normalizado
+  // Temperatura: 15–45°C  |  Umidade: 0–100%  |  Pressão: 980–1030 hPa  |  Altitude: 0–200m
+  radarChart.data.datasets[0].data = [
+    normalize(temp, 15, 45),
+    normalize(umid,  0, 100),
+    normalize(pres, 980, 1030),
+    normalize(alt,    0, 200)
+  ];
+  radarChart.update();
+
+  // 7i — Tabela de histórico (do mais recente ao mais antigo)
+  const tbody = document.getElementById("hist-tbody");
+  tbody.innerHTML = "";
+  [...history].reverse().forEach(h => {
+    const { label:lbl, cls:c } = riskLabel(h.risk);
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${h.ts}</td><td>${h.temp.toFixed(1)}</td><td>${h.umid.toFixed(1)}</td><td>${h.pres.toFixed(0)}</td><td><span class="badge ${c}">${lbl}</span></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+// ─── 8. LISTENERS DO FIREBASE ──────────────────────────────────────────────────
+
+// onValue assina o nó /Monitoramento via WebSocket.
+// Dispara imediatamente com o valor atual e novamente a cada mudança remota.
+// snap.val() retorna { Altitude, Pressao, Temperatura, Umidade } ou null.
+onValue(ref(db, "Monitoramento"), snap => {
+  if (!snap.exists()) {
+    console.warn("[RioSeguro] Nó /Monitoramento vazio ou ausente.");
+    return;
+  }
+  applyReading(snap.val());
+});
+
+// /.info/connected: nó especial do SDK que reflete o estado da conexão WebSocket.
+// true = conectado ao Firebase; false = sem conexão (offline ou erro de rede).
+onValue(ref(db, ".info/connected"), snap => {
+  const pill = document.getElementById("conn-pill");
+  if (snap.val() === true) {
+    pill.textContent = "● Firebase";
+    pill.classList.remove("offline");
+  } else {
+    pill.textContent = "○ Offline";
+    pill.classList.add("offline");
+  }
+});
+
+</script>
+</body>
+</html>
